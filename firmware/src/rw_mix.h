@@ -33,6 +33,9 @@ static volatile uint32_t eng_still;             /* (0.15.9) halves in a row the 
 static int32_t vol_q12;
 static inline int32_t mix_fit(int64_t v) { return v > 1000000 ? 1000000 : v < -1000000 ? -1000000 : (int32_t)v; }
 
+#if BOARD_SMK37
+#include "rw_phaser.h"                          /* the SMK's phaser on the dry mix */
+#endif
 static void engine_audio(int32_t *out, uint32_t n)
 {
     static const uint8_t MIXP[3] = {SP_CHO_MIX, SP_ECHO_MIX, SP_ROOM_MIX};
@@ -101,6 +104,9 @@ static void engine_audio(int32_t *out, uint32_t n)
     for (k = 0; k < NSEND; k++)
         if (open >> k & 1u)
             for (i = 0; i < n; i++) snd[k][i] = rw_fit16((clampi(snd[k][i], -262144, 262143) >> 2) * vol_q12 >> 10);
+#if BOARD_SMK37
+    rw_phaser(out, n);                          /* before the returns: the tails are not swept */
+#endif
     rw_fx_run(out, snd[SEND_CHORUS], snd[SEND_ECHO], snd[SEND_ROOM], n);
     if ((open >> SEND_DRIVE & 1u) || (uint32_t)(dv_tone_z + 8) > 16u) rw_send_drive(out, snd[SEND_DRIVE], n);
     else rw_drive_rest();

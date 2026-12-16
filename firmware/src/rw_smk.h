@@ -53,14 +53,17 @@ static void rw_smk_outer_keys(void)
     }
 }
 
-/* ---- the 4 faders, two banks (FADER BANK, its LED lit on B):
+/* ---- the 4 faders, three banks (FADER BANK steps A > B > C; its LED lit on B and C):
  *   A  the track's sound: CUTOFF, RESO, ENV AMT, RELEASE
  *   B  the four tracks' levels (the mixer's LEVEL row, 0 dB at 80 %)
+ *   C  the effects: the track's sound's CHORUS, ECHO and ROOM mix, and the PHASER's depth (rw_phaser.h)
  * A fader acts only once it moves (also after a bank change), so nothing jumps; the toast shows what it set */
 static uint32_t rw_fbank;
 static uint8_t rw_fad_base[4] = {0xFF, 0xFF, 0xFF, 0xFF}, rw_fad_live[4];
 static char rw_fad_msg[24];
-static const uint8_t RW_FAD_P[4] = {SP_CUTOFF, SP_RESO, SP_CONTOUR, SP_L_FADE};
+static const uint8_t RW_FAD_P[2][4] = {{SP_CUTOFF, SP_RESO, SP_CONTOUR, SP_L_FADE}, {SP_CHO_MIX, SP_ECHO_MIX, SP_ROOM_MIX, 0}};
+static const char *const RW_FX_NAME[3] = {"CHORUS", "ECHO", "ROOM"};
+static const char *const RW_BANK_NAME[3] = {"FADERS: SOUND", "FADERS: TRACK LEVELS", "FADERS: EFFECTS"};
 static void rw_smk_faders(void)
 {
     uint32_t i;
@@ -76,10 +79,13 @@ static void rw_smk_faders(void)
         rw_fad_base[i] = (uint8_t)v;
         pct = (v * 100u + 63u) / 127u;
         rw_fad_msg[0] = 0;
-        if (!rw_fbank) {
-            uint32_t p = RW_FAD_P[i];
+        if (rw_fbank == 2u && i == 3u) {        /* the phaser: not a value of the sound */
+            ctl_ph_depth = v;
+            scat(rw_fad_msg, "PHASER");
+        } else if (rw_fbank != 1u) {
+            uint32_t p = RW_FAD_P[rw_fbank ? 1 : 0][i];
             sound_set(TRK, p, (int32_t)((v * sp_def(live_p[TRK].v, p)->max + 63u) / 127u));
-            scat(rw_fad_msg, sp_def(live_p[TRK].v, p)->label);
+            scat(rw_fad_msg, rw_fbank ? RW_FX_NAME[i] : sp_def(live_p[TRK].v, p)->label);   /* (the three are all "MIX") */
         } else {
             set.level[i] = (uint8_t)pct;
             set_changed();
@@ -95,11 +101,11 @@ static void rw_smk_buttons(uint32_t b)
 {
     uint32_t i;
     if (b >> BTN_FADER_BANK & 1u) {
-        rw_fbank ^= 1u;
+        rw_fbank = (rw_fbank + 1u) % 3u;
         for (i = 0; i < 4u; i++) { rw_fad_base[i] = fm1_in.fader[i]; rw_fad_live[i] = 0; }
-        say(rw_fbank ? "FADERS: TRACK LEVELS" : "FADERS: SOUND");
+        say(RW_BANK_NAME[rw_fbank]);
     }
-    fm1_led_key(BTN_FADER_BANK, (int)rw_fbank);
+    fm1_led_key(BTN_FADER_BANK, rw_fbank != 0u);
     if ((b & (1u << BTN_LEFT | 1u << BTN_RIGHT)) && page != PG_SAVE) {
         if (page != PG_BROWSER) browser_open();
         browser_show(br_step(br_slot, b >> BTN_RIGHT & 1u ? 1 : -1));
