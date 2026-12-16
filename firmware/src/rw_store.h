@@ -34,7 +34,17 @@ typedef struct {
                                                  * first; 0: `tempo` as it reads. `tempo` is then its nearest BPM */
     uint8_t v013;                               /* (0.13) 0x13: its defaults were taken (a new loop's LENGTH is FREE) */
     uint8_t spare[2];
+#if BOARD_SMK37
+    uint8_t ph[8];                              /* (SMK) the phaser: PH_OK, DEPTH 0..127, RATE, FEEDBACK, SPREAD 0..100, STAGES
+                                                 * index (2 4 6 8 10 12), COLOR, 0. A store from before has none: rw_store
+                                                 * loads it without them (the settings' size up to here) and ph_apply sets them */
+#endif
 } set_t;
+#if BOARD_SMK37
+#define SET_SIZE_OLD ((uint32_t)((const uint8_t *)&set.ph - (const uint8_t *)&set))
+#else
+#define SET_SIZE_OLD ((uint32_t)sizeof set)
+#endif
 static set_t set;
 static uint32_t set_fq(void) { return (uint32_t)set.fq[0] | (uint32_t)set.fq[1] << 8 | (uint32_t)set.fq[2] << 16 | (uint32_t)set.fq[3] << 24; }
 static void set_fq_put(uint32_t q) { set.fq[0] = (uint8_t)q; set.fq[1] = (uint8_t)(q >> 8); set.fq[2] = (uint8_t)(q >> 16); set.fq[3] = (uint8_t)(q >> 24); }
@@ -269,7 +279,7 @@ static int store_boot(void)
         }
         psect[i].tag = PS_TAG;
     }
-    if (settings_load(&set, sizeof set) || set.ver != SET_VER) {
+    if ((settings_load(&set, sizeof set) && settings_load(&set, SET_SIZE_OLD)) || set.ver != SET_VER) {   /* (SMK: or one without the phaser) */
         set_start();
         if ((!settings_load(&o, sizeof o) || !settings_load(&o, sizeof o - 5u)) && o.version == 7u) {   /* (- 5: before the SCALE page) */
             old = 1;

@@ -80,7 +80,7 @@ static void rw_smk_faders(void)
         pct = (v * 100u + 63u) / 127u;
         rw_fad_msg[0] = 0;
         if (rw_fbank == 2u && i == 3u) {        /* the phaser: not a value of the sound */
-            set.spare[0] = (uint8_t)v;
+            set.ph[PH_DEPTH] = (uint8_t)v;
             set_changed();
             scat(rw_fad_msg, "PHASER");
         } else if (rw_fbank != 1u) {

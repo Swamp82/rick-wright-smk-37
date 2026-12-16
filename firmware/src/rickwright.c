@@ -265,7 +265,7 @@ static void panel_buttons(uint32_t b)
     if (b >> BTN_ENV & 1u) page = page == PG_FENV ? PG_AENV : PG_FENV;
     if (b >> BTN_LFO & 1u) page = page >= PG_LFO && page < PG_LFO2 ? page + 1u : (uint32_t)PG_LFO;
 #if BOARD_SMK37
-#define PG_FX_LAST PG_PHASER                    /* (the SMK's phaser has a page) */
+#define PG_FX_LAST PG_PHASER2                   /* (the SMK's phaser has two pages) */
 #else
 #define PG_FX_LAST PG_CHORUS
 #endif
