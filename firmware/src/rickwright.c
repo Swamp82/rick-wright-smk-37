@@ -144,7 +144,11 @@ static void chord_post(uint32_t t, uint32_t on, uint32_t note, uint32_t vel)   /
     for (i = 0; i < n; i++) note_post(t, on, ch[i], vel);
 }
 #define KEY0 53u                                /* key 0 is F3 */
+#if BOARD_SMK37
+#define KEY_VEL(k) (fm1_in.key_vel[SMK_KEY_F3 + (k)] ? fm1_in.key_vel[SMK_KEY_F3 + (k)] : 100u)   /* the SMK's keys have velocity */
+#else
 #define KEY_VEL(k) 100u                         /* (the FM-1's keys have no velocity) */
+#endif
 static uint8_t key_note[27], key_trk[27];
 static uint32_t keys_prev;
 /* (0.10) While HOME is held the keys play nothing: three of them are commands, by what is printed over the FM-1's
@@ -231,7 +235,7 @@ static void midi_in(void)
     }
 }
 #if BOARD_SMK37
-#include "rw_smk.h"                             /* the SMK-37's pitch and mod wheels */
+#include "rw_smk.h"                             /* the SMK-37's wheels, velocity, outer keys, faders, < > */
 #endif
 static uint32_t idle_ok;
 static void app_idle(void)                      /* while the screen is being sent: the notes go on */
@@ -242,7 +246,7 @@ static void app_idle(void)                      /* while the screen is being sen
     keys_in();
     midi_in();
 #if BOARD_SMK37
-    rw_smk_wheels();
+    rw_smk_poll();
 #endif
     busy = 0;
 }
@@ -385,7 +389,7 @@ static void app_main(void)
         keys_in();
         midi_in();
 #if BOARD_SMK37
-        rw_smk_wheels();
+        rw_smk_poll();
 #endif
         loops_poll();
         if (ctl_ext_quarter && fm1_ms - clk_last_ms > 1000u) ctl_ext_quarter = 0;   /* the MIDI clock stopped coming */
@@ -407,6 +411,9 @@ static void app_main(void)
         if ((b >> BTN_HOME & 1u) && !(fm1_in.buttons >> BTN_HOME & 1u)) home_keys = 0;   /* (a tap already over: keys_in never saw it down) */
         b &= ~(1u << BTN_HOME);                 /* (0.10) HOME acts when it is let go, unless a key was a command meanwhile */
         if ((rel >> BTN_HOME & 1u) && !home_keys) b |= 1u << BTN_HOME;
+#if BOARD_SMK37
+        rw_smk_buttons(b);
+#endif
         if (b >> BTN_PLAY & 1u) tr_play();
         if (b >> BTN_REC & 1u) { rec_pressed(); tr_rec(); }
         if (b & (1u << BTN_OCT_DOWN | 1u << BTN_OCT_UP)) {
