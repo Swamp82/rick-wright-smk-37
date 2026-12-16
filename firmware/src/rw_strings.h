@@ -154,7 +154,7 @@ static int str_render(uint32_t p, int32_t *out)
     strpart_t *s = &strp[p];
     const part_t *g = &pt[p];
     const uint8_t *pv = g->p->v;
-    int32_t acc[CTL], drop[CTL], corr[CTL + 1u], l8, l4, velk = (int32_t)sp_in(pv, SP_VEL_LEVEL, 100), mod, G, ens, gain, t[3], dd[3], *line = str_line[p];
+    int32_t acc[CTL], drop[CTL], corr[CTL + 1u], l8, l4, velk = VEL_AMT(sp_in(pv, SP_VEL_LEVEL, 100)), mod, G, ens, gain, t[3], dd[3], *line = str_line[p];
     int32_t jump = 0, slope = 0, ka, kr, kd, hold, det, bright, push, pre = 4096, knee = 16384, cut;
     uint32_t i, k, n, wd, pcs = 0, on = g->eng == EG_STRINGS, split, merge, b, spd;
     int32_t nsum = 0, c0, dc;

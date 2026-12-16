@@ -490,7 +490,7 @@ static void pv_control(pvoice_t *v, uint32_t n)
     if (g->eng == EG_LEAD) lead_control(v, g, p1);
     /* the amplifier: envelope x velocity x tremolo x VOLUME */
     level = v->env_a.lvl >> 9;
-    level = (level * (32767 - (((127 - (int32_t)v->vel) * (int32_t)sp_in(pv, SP_VEL_LEVEL, 100) * 660) >> 8))) >> 15;   /* 100: the softest key is silent */
+    level = (level * (32767 - (((127 - (int32_t)v->vel) * VEL_AMT(sp_in(pv, SP_VEL_LEVEL, 100)) * 660) >> 8))) >> 15;   /* 100: the softest key is silent */
     level = (level * (32767 - (((32767 - lfo) * g->lfo_amp) >> 8))) >> 15;
     v->gain_from = v->gain_to;
     v->gain_to = (level * g->gain_q12) >> 12;

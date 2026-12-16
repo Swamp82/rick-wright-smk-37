@@ -191,6 +191,13 @@ static const spdef_t EG_KNOB[NENGINE][3] = {
                   {"TUNE", 192, 96, U_ESEMI, 96, 0, 0},     /* +-12 semitones, an eighth a step */
                   {"DECAY", 16, 8, U_SIGNED, 8, 0, 0}},     /* the decays, +-8 steps of 1.26 */
 };
+/* VEL>AMP as the engines read it. On the SMK-37 (keys with velocity) it counts twice, to 100 %: the sounds were made
+ * on the FM-1, whose keys play 100 always, and at the usual 47 % the softest key was only ~5 dB under the hardest */
+#if BOARD_SMK37
+#define VEL_AMT(a) ((int32_t)(a) * 2 > 100 ? 100 : (int32_t)(a) * 2)
+#else
+#define VEL_AMT(a) ((int32_t)(a))
+#endif
 static inline uint32_t sp_engine(const uint8_t *sv) { return sv[SP_ENGINE] < NENGINE ? sv[SP_ENGINE] : (uint32_t)EG_POLY; }
 /* (0.12) What STRINGS reads of the common values, beside its three, TONE (CUTOFF), ATTACK and RELEASE, VEL>AMP,
  * the LFO's vibrato and the wheel, BEND, VOLUME and TRIM:
