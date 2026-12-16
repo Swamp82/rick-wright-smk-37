@@ -14,8 +14,10 @@
  * for the app (platform.c, recovery.c) and the loader (loader.c); extend it here for another part. */
 #if BOARD_SMK37
 /* SMK-37 Pro: 0xEB6014, 1 MiB, read from a unit over mask-ROM UBOOT (2026-10-09; jl-uboot-tool "Online device:
- * ID: 0xeb6014"). The driver uses only generic SPI NOR commands (9F, 05/35, 06, 20, 02, 0B). */
-#define FL_JEDEC_OK(id) ((id) == 0xEB6014u || (id) == 0x856014u)
+ * ID: 0xeb6014"). The driver uses only generic SPI NOR commands (9F, 05/35, 06, 20, 02, 0B).
+ * Newer SMK-37 Elites carry the UC25HQ80 (0xB36014) of newer FM-1s: without it the update loader dropped every
+ * install on such a unit right after its chip-key read (LDR_EFLASH). */
+#define FL_JEDEC_OK(id) ((id) == 0xEB6014u || (id) == 0x856014u || (id) == 0xB36014u)
 #else
 /* FM-1: the Puya P25Q80 (0x856014); newer units from AliExpress carry a UC25HQ80 (0xB36014, 1 MiB – Paul Nederhoed,
  * 2026-11-02: SAVED (RAM), projects lost at power-off). The driver uses only generic SPI NOR commands (as above). */
