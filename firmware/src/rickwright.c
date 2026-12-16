@@ -264,7 +264,12 @@ static void panel_buttons(uint32_t b)
     if (b >> BTN_EDIT & 1u) page = page >= PG_ENGINE && page < PG_FILTER2 ? page + 1u : (uint32_t)PG_ENGINE;
     if (b >> BTN_ENV & 1u) page = page == PG_FENV ? PG_AENV : PG_FENV;
     if (b >> BTN_LFO & 1u) page = page >= PG_LFO && page < PG_LFO2 ? page + 1u : (uint32_t)PG_LFO;
-    if (b >> BTN_FX & 1u) page = page >= PG_DELAY && page < PG_CHORUS ? page + 1u : (uint32_t)PG_DELAY;
+#if BOARD_SMK37
+#define PG_FX_LAST PG_PHASER                    /* (the SMK's phaser has a page) */
+#else
+#define PG_FX_LAST PG_CHORUS
+#endif
+    if (b >> BTN_FX & 1u) page = page >= PG_DELAY && page < PG_FX_LAST ? page + 1u : (uint32_t)PG_DELAY;
     if (b >> BTN_GLO & 1u) page = page == PG_SCALE ? (uint32_t)PG_DRIVE : page >= PG_OUTPUT && page < PG_SCALE ? page + 1u : (uint32_t)PG_OUTPUT;
     if (b >> BTN_ARP & 1u) {
         if (page == PG_ARP) sound_set(TRK, SP_ARP, cur()->v[SP_ARP] ? AR_OFF : AR_UP);
@@ -352,7 +357,7 @@ static void lights(void)
     fm1_led_key(BTN_EDIT, page >= PG_ENGINE && page <= PG_FILTER2);
     fm1_led_key(BTN_ENV, page == PG_FENV || page == PG_AENV);
     fm1_led_key(BTN_LFO, page >= PG_LFO && page <= PG_LFO2);
-    fm1_led_key(BTN_FX, page >= PG_DELAY && page <= PG_CHORUS);
+    fm1_led_key(BTN_FX, page >= PG_DELAY && page <= PG_FX_LAST);
     fm1_led_key(BTN_GLO, page >= PG_DRIVE && page <= PG_SCALE);
     fm1_led_key(BTN_SAVE, page == PG_SAVE || (page == PG_SEQ && sv == SV_LIB) || lib_wait_on);
 }

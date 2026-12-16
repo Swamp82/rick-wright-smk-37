@@ -11,10 +11,11 @@
  *
  * A slot of a page is a value of the sound (SP_*), or one of the instrument's own settings (G_*: rw_store.h set). */
 enum { PG_PERFORM, PG_ENGINE, PG_OSC1, PG_OSC2, PG_VOICE, PG_OSCMOD, PG_FILTER, PG_FILTER2, PG_FENV, PG_AENV, PG_LFO, PG_LFODEST,
-       PG_LFO2, PG_ARP, PG_DELAY, PG_REVERB, PG_CHORUS, PG_DRIVE, PG_OUTPUT, PG_GLOBAL, PG_CLOCK, PG_SCALE,
+       PG_LFO2, PG_ARP, PG_DELAY, PG_REVERB, PG_CHORUS, PG_PHASER, PG_DRIVE, PG_OUTPUT, PG_GLOBAL, PG_CLOCK, PG_SCALE,
        PG_MIXER, PG_BROWSER, PG_SAVE, PG_SEQ, NPAGE };
 enum { G_NONE = -1, G_MIDICH = -2, G_TUNE = -3, G_CPU = -4, G_VER = -5, G_TEMPO = -6, G_CLICK = -7, G_SYNC = -8, G_KEY = -9, G_SCALE = -10,
-       G_CHORD = -11, G_TUNING = -12, G_DVTYPE = -13, G_DVAMT = -14, G_DVTONE = -15, G_DVMIX = -16, G_GR = -17, G_OCT = -18 };
+       G_CHORD = -11, G_TUNING = -12, G_DVTYPE = -13, G_DVAMT = -14, G_DVTONE = -15, G_DVMIX = -16, G_GR = -17, G_OCT = -18,
+       G_PHRATE = -19, G_PHFB = -20, G_PHDEPTH = -21, G_PHSTAGES = -22 };
 typedef struct { const char *title, *caption; int8_t p[4]; } page_t;
 static const page_t PAGE[NPAGE] = {
     [PG_PERFORM] = {"PLAY", "", {G_NONE, G_NONE, G_NONE, G_NONE}},
@@ -34,6 +35,7 @@ static const page_t PAGE[NPAGE] = {
     [PG_DELAY] = {"ECHO", "THE PROGRAM'S ECHO", {SP_ECHO_TIME, SP_ECHO_FB, SP_ECHO_MIX, SP_ECHO_TONE}},
     [PG_REVERB] = {"REVERB", "THE PROGRAM'S ROOM", {SP_ROOM_TIME, SP_ROOM_DAMP, SP_ROOM_MIX, SP_ROOM_PRE}},
     [PG_CHORUS] = {"CHORUS", "THE PROGRAM'S CHORUS", {SP_CHO_RATE, SP_CHO_DEPTH, SP_CHO_MIX, G_NONE}},
+    [PG_PHASER] = {"PHASER", "THE SWEEPING NOTCHES", {G_PHRATE, G_PHFB, G_PHDEPTH, G_PHSTAGES}},   /* (the SMK's: rw_phaser.h) */
     [PG_DRIVE] = {"DRIVE", "THE MIXER'S DRIVE SEND", {G_DVTYPE, G_DVAMT, G_DVTONE, G_DVMIX}},
     [PG_OUTPUT] = {"OUTPUT", "THE PROGRAM'S LEVEL", {SP_DRIFT, SP_WIDE, SP_LEVEL, SP_TRIM}},
     [PG_GLOBAL] = {"GLOBAL", "THE INSTRUMENT", {G_MIDICH, G_TUNE, G_OCT, G_VER}},
@@ -124,10 +126,30 @@ static void trk_load(uint32_t t, uint32_t n)
     set.prog[t] = (uint8_t)n; trk_edited[t] = 0;
     store_mark(ST_SET | ST_SOUNDS);
 }
+#if BOARD_SMK37
+/* (SMK) the phaser's settings, in the settings' two spare bytes (an older store has zeros there: off, 0.35 Hz, 50 %
+ * feedback, six stages): spare[0] DEPTH 0 .. 127; spare[1] bits 0-4 RATE's step ^ 12, 5-6 FEEDBACK's ^ 2, 7 four stages */
+#define PH_NRATE 32u
+static const uint16_t PH_FB_Q15[4] = {0, 9830, 16384, 22938};   /* 0, 30, 50, 70 % */
+static uint32_t ph_rate_i(void) { return (set.spare[1] & 31u) ^ 12u; }
+static uint32_t ph_fb_i(void) { return (set.spare[1] >> 5 & 3u) ^ 2u; }
+static uint32_t ph_cHz(uint32_t i) { return (5u * (uint32_t)rw_exp2((int32_t)(i * 15475u))) >> 14; }   /* 0.05 .. 8 Hz, in 1/100 Hz */
+static void ph_put(uint32_t rate, uint32_t fb, uint32_t four) { set.spare[1] = (uint8_t)((rate ^ 12u) | (fb ^ 2u) << 5 | four << 7); }
+static void ph_apply(void)
+{
+    ctl_ph_depth = set.spare[0] > 127u ? 127u : set.spare[0];
+    ctl_ph_step = (4870u * (uint32_t)rw_exp2((int32_t)(ph_rate_i() * 15475u))) >> 14;
+    ctl_ph_fb = PH_FB_Q15[ph_fb_i()];
+    ctl_ph_n = set.spare[1] >> 7 ? 4u : 6u;
+}
+#endif
 /* the settings to the engine */
 static void set_apply(void)
 {
     uint32_t t;
+#if BOARD_SMK37
+    ph_apply();
+#endif
     for (t = 0; t < NTRK; t++) mix_set(t, set.level[t], set.pan[t], set.send[t]);
     ctl_dv_type = set.dv_type; ctl_dv_amt = set.dv_amt; ctl_dv_tone = set.dv_tone; ctl_dv_mix = set.dv_mix;
     ctl_m_vol = set.m_vol; ctl_m_dj = set.m_dj; ctl_m_drive = set.m_drive; ctl_m_comp = set.m_comp;
@@ -186,6 +208,17 @@ static void rd_get(uint32_t pg, uint32_t i, rd_t *r)
     case G_DVAMT: r->label = DL[1]; fmt_pct127(r->val, set.dv_amt); r->unit = "%"; break;
     case G_DVTONE: r->label = DL[2]; fmt_pct127(r->val, set.dv_tone); r->unit = "%"; break;
     case G_DVMIX: r->label = DL[3]; fmt_pct127(r->val, set.dv_mix); r->unit = "%"; break;
+#if BOARD_SMK37
+    case G_PHRATE: {
+        uint32_t c = ph_cHz(ph_rate_i());
+        char f[4] = {'.', (char)('0' + c / 10u % 10u), (char)('0' + c % 10u), 0};
+        r->label = "RATE"; fmt_u(r->val, c / 100u); scat(r->val, f);
+        r->unit = "HZ"; break;
+    }
+    case G_PHFB: r->label = "FEEDBACK"; fmt_u(r->val, (uint32_t)PH_FB_Q15[ph_fb_i()] * 100u / 32768u + (ph_fb_i() ? 1u : 0u)); r->unit = "%"; break;
+    case G_PHDEPTH: r->label = "DEPTH"; fmt_pct127(r->val, set.spare[0]); r->unit = "%"; break;
+    case G_PHSTAGES: r->label = "STAGES"; fmt_u(r->val, set.spare[1] >> 7 ? 4u : 6u); break;
+#endif
     default: r->present = 0; break;
     }
 }
@@ -221,6 +254,12 @@ static void rd_turn(uint32_t pg, uint32_t i, int32_t e)
     case G_DVAMT: set_step(&set.dv_amt, e * (dt < 60u ? 2 : 1), 0, 127); break;
     case G_DVTONE: set_step(&set.dv_tone, e * (dt < 60u ? 2 : 1), 0, 127); break;
     case G_DVMIX: set_step(&set.dv_mix, e * (dt < 60u ? 2 : 1), 0, 127); break;
+#if BOARD_SMK37
+    case G_PHRATE: ph_put((uint32_t)clampi((int32_t)ph_rate_i() + e, 0, PH_NRATE - 1), ph_fb_i(), set.spare[1] >> 7); break;
+    case G_PHFB: ph_put(ph_rate_i(), (uint32_t)clampi((int32_t)ph_fb_i() + e, 0, 3), set.spare[1] >> 7); break;
+    case G_PHDEPTH: set_step(&set.spare[0], e * (dt < 25u ? 4 : dt < 60u ? 2 : 1), 0, 127); break;
+    case G_PHSTAGES: ph_put(ph_rate_i(), ph_fb_i(), e > 0 ? 0u : 1u); break;   /* right: 6, left: 4 */
+#endif
     default: return;
     }
     set_changed();
@@ -535,7 +574,7 @@ static uint16_t page_accent(uint32_t pg)
     switch (pg) {
     case PG_DELAY: return RW_ORANGE;
     case PG_REVERB: return RW_BLUE;
-    case PG_CHORUS: return RW_VIOLET;
+    case PG_CHORUS: case PG_PHASER: return RW_VIOLET;
     case PG_DRIVE: return RW_RED;
     case PG_GLOBAL: case PG_MIXER: return RW_CREAM;
     case PG_CLOCK: case PG_SCALE: return RW_GREEN;
@@ -550,7 +589,7 @@ static const char *page_hint(uint32_t pg)
     if (pg >= PG_ENGINE && pg <= PG_FILTER2) return "EDIT: NEXT   HOME: PLAY";
     if (pg == PG_FENV || pg == PG_AENV) return "ENV: NEXT   HOME: PLAY";
     if (pg >= PG_LFO && pg <= PG_LFO2) return "LFO: NEXT   HOME: PLAY";
-    if (pg >= PG_DELAY && pg <= PG_CHORUS) return "FX: NEXT   HOME: PLAY";
+    if (pg >= PG_DELAY && pg <= PG_PHASER) return "FX: NEXT   HOME: PLAY";
     return "GLO: NEXT   HOME: PLAY";
 }
 static void frame_head(const char *title, uint16_t tc, const char *right)
