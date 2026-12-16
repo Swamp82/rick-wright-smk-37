@@ -230,6 +230,9 @@ static void midi_in(void)
         }
     }
 }
+#if BOARD_SMK37
+#include "rw_smk.h"                             /* the SMK-37's pitch and mod wheels */
+#endif
 static uint32_t idle_ok;
 static void app_idle(void)                      /* while the screen is being sent: the notes go on */
 {
@@ -238,6 +241,9 @@ static void app_idle(void)                      /* while the screen is being sen
     busy = 1;
     keys_in();
     midi_in();
+#if BOARD_SMK37
+    rw_smk_wheels();
+#endif
     busy = 0;
 }
 
@@ -378,6 +384,9 @@ static void app_main(void)
         platform_poll();
         keys_in();
         midi_in();
+#if BOARD_SMK37
+        rw_smk_wheels();
+#endif
         loops_poll();
         if (ctl_ext_quarter && fm1_ms - clk_last_ms > 1000u) ctl_ext_quarter = 0;   /* the MIDI clock stopped coming */
         if (fm1_ms - t_meter >= 250u) {
